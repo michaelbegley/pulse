@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PULSE — stud probe</title>
+<style>
+  :root{
+    --bg:#101214; --panel:#191c20; --panel2:#1f232a; --line:#2a2f37;
+    --ink:#e9e6df; --muted:#8b929c;
+    --hollow:#5aa7e8; --stud:#ff7a1a; --gold:#c9a15a; --ok:#7ec98f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; background:#101214 !important; color:var(--ink); overscroll-behavior:none;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    touch-action:manipulation; -webkit-user-select:none; user-select:none;}
+  input{-webkit-user-select:text; user-select:text;}
+  .mono{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;}
+  .wrap{max-width:560px; margin:0 auto; padding:14px 14px 40px; background:#101214; min-height:100vh;}
+  header{display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:2px 2px 12px;}
+  header h1{font-size:17px; font-weight:800; letter-spacing:.16em; margin:0;}
+  header h1 em{font-style:normal; color:var(--muted); font-weight:500; letter-spacing:.04em; font-size:12px; margin-left:8px;}
+  #status{font-size:11px; color:var(--muted); text-align:right; line-height:1.5;}
+  #startScreen{padding:14px 4px;}
+  #startScreen p{color:var(--muted); font-size:14px; line-height:1.55; margin:0 0 12px;}
+  #startScreen p b{color:var(--ink);}
+  .varlbl{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:14px 0 6px;}
+  .seg{display:grid; grid-template-columns:1fr 1fr; gap:7px;}
+  .seg button{padding:11px; border-radius:10px; border:1px solid var(--line); background:var(--panel);
+    color:var(--muted); font-size:13px; font-weight:700;}
+  .seg button.on{color:var(--ink); background:var(--panel2); border-color:var(--gold); box-shadow:inset 0 -3px 0 var(--gold);}
+  #devInput{width:100%; padding:11px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel); color:var(--ink); font-size:14px;}
+  .big{display:block; width:100%; padding:16px; border-radius:12px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--ink); font-size:16px; font-weight:700; letter-spacing:.02em; margin-top:18px;}
+  .big:active{background:#262b33;}
+  #err{display:none; margin-top:14px; padding:12px; border:1px solid #7a3a3a; border-radius:10px;
+    background:#241416; color:#f0b9b9; font-size:13px; line-height:1.5;}
+  .modes{display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-bottom:10px;}
+  .modes button{padding:11px 2px; border-radius:10px; border:1px solid var(--line); background:var(--panel);
+    color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.05em;}
+  .modes button small{display:block; font-weight:500; letter-spacing:0; font-size:9px; margin-top:3px; color:var(--muted);}
+  .modes button.on{color:var(--ink); background:var(--panel2); border-color:var(--gold); box-shadow:inset 0 -3px 0 var(--gold);}
+  #verdict{position:relative; overflow:hidden; border:1px solid var(--line); border-radius:14px;
+    background:var(--panel); min-height:190px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:18px 12px; transition:background .12s;}
+  #verdict .word{font-weight:800; font-size:clamp(34px,12vw,84px); line-height:1; letter-spacing:.02em; font-stretch:condensed;}
+  #verdict .sub{margin-top:10px; font-size:13px; color:var(--muted); letter-spacing:.06em; line-height:1.5; max-width:34ch;}
+  #verdict.hollow{background:repeating-linear-gradient(-45deg, rgba(90,167,232,.10) 0 14px, rgba(90,167,232,0) 14px 28px), var(--panel);}
+  #verdict.hollow .word{color:var(--hollow);}
+  #verdict.stud{background:repeating-linear-gradient(-45deg, rgba(255,122,26,.16) 0 14px, rgba(255,122,26,0) 14px 28px), var(--panel);}
+  #verdict.stud .word{color:var(--stud);}
+  #verdict.gold .word{color:var(--gold);}
+  #verdict.ok .word{color:var(--ok);}
+  .chips{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:10px 0;}
+  .chip{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 6px; text-align:center;}
+  .chip b{display:block; font-size:15px; font-weight:600;}
+  .chip span{display:block; font-size:9px; letter-spacing:.08em; color:var(--muted); margin-top:3px; text-transform:uppercase;}
+  #plotBox{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px;}
+  #plotHead{display:flex; justify-content:space-between; font-size:10px; color:var(--muted);
+    letter-spacing:.08em; text-transform:uppercase; padding:0 2px 6px;}
+  canvas{display:block; width:100%; height:190px; border-radius:8px;}
+  #logView{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px;}
+  #logStatus{font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.5;}
+  .logItem{border-top:1px solid var(--line); padding:9px 2px; font-size:12px; color:var(--muted); line-height:1.5;}
+  .logItem b{color:var(--ink); font-weight:600;}
+  .row{display:flex; gap:8px; margin-top:10px;}
+  .row button{flex:1;}
+  .sm{padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--panel);
+    color:var(--ink); font-size:13px; font-weight:700;}
+  .sm:active{background:var(--panel2);}
+  .sm:disabled{color:#565c66;}
+  details{margin-top:16px; border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:12px 14px;}
+  summary{font-size:13px; font-weight:700; letter-spacing:.04em; cursor:pointer;}
+  details ol{font-size:13px; line-height:1.65; color:var(--muted); padding-left:18px; margin:10px 0 4px;}
+  details b{color:var(--ink); font-weight:600;}
+  details h4{font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink); margin:12px 0 2px;}
+  button:focus-visible{outline:2px solid var(--ink); outline-offset:2px;}
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PULSE<em>stud probe</em></h1>
+    <div id="status" class="mono"></div>
+  </header>
+  <div id="startScreen">
+    <p><b>Session variables</b> — stamped on everything you record today:</p>
+    <div class="varlbl">Phone case</div>
+    <div class="seg"><button id="vCaseOn" class="on">CASE ON</button><button id="vCaseOff">CASE OFF</button></div>
+    <div class="varlbl">Objects on wall near scan area</div>
+    <div class="seg"><button id="vObjNo" class="on">CLEAR WALL</button><button id="vObjYes">STUFF NEARBY</button></div>
+    <div class="varlbl">Device</div>
+    <input id="devInput" value="iPhone 17 Pro Max">
+    <p style="margin-top:16px;">Prep: <b>media volume max</b>, silent switch to <b>ring</b>, quiet room.</p>
+    <button class="big" id="startBtn">Start — enable microphone</button>
+    <div id="err"></div>
+    <button class="sm" id="preLogBtn" style="width:100%; margin-top:12px;">View saved log</button>
+    <div id="preLogWrap" hidden style="margin-top:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:12px;">
+      <div id="preLogStatus" style="font-size:12px; color:var(--muted); margin-bottom:8px;"></div>
+      <div id="preLogList"></div>
+      <button class="sm" id="preCopyLogBtn" style="width:100%; margin-top:8px;">Copy full log</button>
+    </div>
+  </div>
+  <div id="app" hidden>
+    <div class="modes">
+      <button id="tabTest" class="on">TEST<small>3-press dev mode</small></button>
+      <button id="tabScan">SCAN<small>full survey</small></button>
+      <button id="tabLog">LOG<small id="logCount">0 saved</small></button>
+    </div>
+    <div id="verdict">
+      <div class="word" id="vWord">READY</div>
+      <div class="sub" id="vSub"></div>
+    </div>
+    <div class="chips mono" id="chipsBox">
+      <div class="chip"><b id="c1">–</b><span>dev dB</span></div>
+      <div class="chip"><b id="c2">–</b><span>thresh dB</span></div>
+      <div class="chip"><b id="c3">–</b><span>peak Hz</span></div>
+      <div class="chip"><b id="c4">–</b><span>&Delta; level dB</span></div>
+    </div>
+    <div id="plotBox">
+      <div id="plotHead"><span id="phL">deviation</span><span id="phR"></span></div>
+      <canvas id="plot"></canvas>
+    </div>
+    <div id="logView" hidden>
+      <div id="logStatus"></div>
+      <div id="logList"></div>
+    </div>
+    <div class="row" id="rowTest">
+      <button class="sm" id="copyTestBtn" disabled>Copy results</button>
+      <button class="sm" id="testAgainBtn">Restart test</button>
+    </div>
+    <div class="row" id="rowScan" hidden>
+      <button class="sm" id="rebaseBtn">Re-baseline</button>
+      <button class="sm" id="endSaveBtn">End &amp; save</button>
+    </div>
+    <div class="row" id="rowLog" hidden>
+      <button class="sm" id="copyLogBtn">Copy full log</button>
+      <button class="sm" id="clearLogBtn">Clear log</button>
+    </div>
+    <details>
+      <summary>How to use</summary>
+      <h4>Test (3 presses)</h4>
+      <ol>
+        <li>Press flat on hollow &rarr; baseline. LIFT &rarr; different hollow spot &rarr; control. LIFT &rarr; on the tape &rarr; stud.</li>
+        <li>Verdict + auto-saved to log. <b>Copy results</b> pastes just this test.</li>
+      </ol>
+      <h4>Scan (survey)</h4>
+      <ol>
+        <li>Baseline on hollow, then: <b>chirps = freeze, silence = slide ~1&Prime;</b>. Orange + double beep = stud.</li>
+        <li><b>End &amp; save</b> stores the session to the log.</li>
+      </ol>
+      <h4>Log</h4>
+      <ol>
+        <li>Every saved session with its variables. <b>Copy full log</b> = one paste with everything.</li>
+      </ol>
+    </details>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+/* ---------- session variables ---------- */
+var VARS={caseOn:true, caseType:'Apple standard case', objectsNear:false, device:'iPhone 17 Pro Max'};
+function segBind(onBtn,offBtn,set){
+  $(onBtn).addEventListener('click',function(){ $(onBtn).className='on'; $(offBtn).className=''; set(true); });
+  $(offBtn).addEventListener('click',function(){ $(offBtn).className='on'; $(onBtn).className=''; set(false); });
+}
+segBind('vCaseOn','vCaseOff',function(v){VARS.caseOn=v;});
+segBind('vObjYes','vObjNo',function(v){VARS.objectsNear=v;});
+/* ---------- persistent log ---------- */
+var LOG=[], storeOK=null;
+function logLoad(){
+  if(window.storage&&window.storage.get){
+    window.storage.get('pulse-log').then(function(r){
+      storeOK=true;
+      try{ LOG=(r&&r.value)?JSON.parse(r.value):[]; }catch(e){ LOG=[]; }
+      refreshLogUI();
+    }).catch(function(){ storeOK=true; LOG=[]; refreshLogUI(); });
+    return;
+  }
+  try{
+    var raw=window.localStorage.getItem('pulse-log');
+    LOG=raw?JSON.parse(raw):[];
+    storeOK=true;
+  }catch(e){ LOG=[]; storeOK=false; }
+  refreshLogUI();
+}
+function logPersist(){
+  while(LOG.length>30) LOG.shift();
+  var payload=JSON.stringify(LOG);
+  while(payload.length>3500000 && LOG.length>1){ LOG.shift(); payload=JSON.stringify(LOG); }
+  if(window.storage&&window.storage.set){
+    window.storage.set('pulse-log',payload).then(function(){ storeOK=true; refreshLogUI(); })
+      .catch(function(){ refreshLogUI(); });
+    return;
+  }
+  try{ window.localStorage.setItem('pulse-log',payload); storeOK=true; }
+  catch(e){ storeOK=false; }
+  refreshLogUI();
+}
+function logAppend(entry){
+  LOG.push(entry);
+  logPersist();
+  refreshLogUI();
+}
+function refreshLogUI(){
+  $('logCount').textContent=LOG.length+' saved';
+  var st=$('logStatus');
+  if(storeOK===false) st.innerHTML='<b style="color:#c9a15a">Not persistent here</b> \u2014 running outside Claude, log lives only until you close this page. Copy before leaving.';
+  else st.textContent=LOG.length+' session'+(LOG.length===1?'':'s')+' saved. Persists across visits. Copy full log to hand everything over in one paste.';
+  var list=$('logList'), html='', i;
+  for(i=LOG.length-1;i>=Math.max(0,LOG.length-8);i--){
+    var e=LOG[i], d=new Date(e.t);
+    var desc = e.mode==='test'
+      ? ('verdict <b>'+(e.data&&e.data.verdict||'?')+'</b> \u00b7 ctrl '+(e.data&&e.data.results&&e.data.results.control?e.data.results.control.dev:'?')+' / stud '+(e.data&&e.data.results&&e.data.results.stud?e.data.results.stud.dev:'?')+' dB')
+      : ('scan \u00b7 '+(e.data&&e.data.stations?e.data.stations.length:0)+' stations');
+    html+='<div class="logItem"><b>#'+(i+1)+' '+e.mode.toUpperCase()+'</b> \u00b7 '+d.toLocaleString()+'<br>'+
+      desc+'<br>case '+(e.vars.caseOn?'ON':'OFF')+' \u00b7 wall '+(e.vars.objectsNear?'has objects':'clear')+' \u00b7 '+e.vars.device+'</div>';
+  }
+  list.innerHTML=html||'<div class="logItem">Nothing saved yet.</div>';
+  var ps=$('preLogStatus'), pl=$('preLogList');
+  if(ps){ ps.textContent=(storeOK===false? 'Heads up: in Safari the log lives only while this page stays open. ':'')+LOG.length+' session'+(LOG.length===1?'':'s')+' saved.'; }
+  if(pl){ pl.innerHTML=html||'<div class="logItem">Nothing saved yet.</div>'; }
+}
+logLoad();
+$('preLogBtn').addEventListener('click',function(){
+  var w=$('preLogWrap'); w.hidden=!w.hidden; refreshLogUI();
+});
+$('preCopyLogBtn').addEventListener('click',function(){
+  copyText(JSON.stringify({app:'PULSE full log', exported:new Date().toISOString(), sessions:LOG}), 'preCopyLogBtn', 'Copy full log');
+});
+/* ---------- audio core ---------- */
+var actx=null, srate=48000, node=null, stream=null, wakeLock=null;
+var BAND_LO=80, BAND_HI=11000, BURST_N=5;
+var buzzCap=null, timers=[];
+var motion={granted:false, lastUnstill:0};
+var running=false, tab='test';
+function clearTimers(){ for(var i=0;i<timers.length;i++){clearTimeout(timers[i]);clearInterval(timers[i]);} timers=[]; }
+function later(fn,ms){ var t=setTimeout(function(){ if(running) fn(); },ms); timers.push(t); return t; }
+$('startBtn').addEventListener('click', start);
+function showErr(err){
+  var e=$('err'); e.style.display='block';
+  e.innerHTML='Microphone unavailable ('+(err&&err.name?err.name:'error')+').<br>'+
+    'Needs mic permission and https. If no prompt appeared inside the app, open this file in <b>Safari</b> directly.';
+}
+function start(){
+  VARS.device=($('devInput').value||'unknown device').trim();
+  navigator.mediaDevices.getUserMedia({audio:{
+    echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1
+  }}).then(function(s){
+    stream=s;
+    var AC=window.AudioContext||window.webkitAudioContext;
+    actx=new AC();
+    return actx.resume().then(function(){
+      srate=actx.sampleRate;
+      var src=actx.createMediaStreamSource(stream);
+      node=actx.createScriptProcessor(1024,1,1);
+      var mute=actx.createGain(); mute.gain.value=0;
+      src.connect(node); node.connect(mute); mute.connect(actx.destination);
+      node.onaudioprocess=onAudio;
+      $('startScreen').hidden=true; $('app').hidden=false;
+      requestMotion();
+      running=true;
+      setStatus();
+      setTab('test');
+      if(navigator.wakeLock&&navigator.wakeLock.request){
+        navigator.wakeLock.request('screen').then(function(w){wakeLock=w;}).catch(function(){});
+      }
+    });
+  }).catch(showErr);
+}
+function requestMotion(){
+  function attach(){ motion.granted=true; window.addEventListener('devicemotion', onMotion); }
+  try{
+    if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
+      DeviceMotionEvent.requestPermission().then(function(r){ if(r==='granted') attach(); }).catch(function(){});
+    } else if(typeof DeviceMotionEvent!=='undefined'){ attach(); }
+  }catch(e){}
+}
+function onMotion(e){
+  var a=e.acceleration;
+  if(!a||a.x===null) return;
+  var m=Math.hypot(a.x||0,a.y||0,a.z||0);
+  if(m>0.35) motion.lastUnstill=performance.now();
+}
+function isStill(){
+  if(!motion.granted) return true;
+  return (performance.now()-motion.lastUnstill)>350;
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'){
+    if(actx&&actx.state==='suspended') actx.resume();
+    if(navigator.wakeLock&&navigator.wakeLock.request&&!wakeLock){
+      navigator.wakeLock.request('screen').then(function(w){wakeLock=w;}).catch(function(){});
+    }
+  } else { wakeLock=null; }
+});
+function setStatus(){
+  $('status').textContent='mic on \u00b7 '+(srate/1000).toFixed(1)+' kHz'+(motion.granted?' \u00b7 motion':'');
+}
+setInterval(function(){ if(actx) setStatus(); }, 1200);
+function onAudio(e){
+  if(!buzzCap) return;
+  var x=e.inputBuffer.getChannelData(0), i;
+  buzzCap.blocks.push(new Float32Array(x)); buzzCap.total+=x.length;
+  if(buzzCap.total>=buzzCap.needed){
+    var bb=new Float32Array(buzzCap.total), off=0;
+    for(i=0;i<buzzCap.blocks.length;i++){ bb.set(buzzCap.blocks[i],off); off+=buzzCap.blocks[i].length; }
+    buzzCap=null;
+    if(pendingChirpCb){ var cb=pendingChirpCb; pendingChirpCb=null; cb(bb); }
+  }
+}
+/* ---------- DSP ---------- */
+function fft(re,im){
+  var n=re.length,i,j,bit,len,ang,wr,wi,cwr,cwi,k,ur,ui,vr,vi,nwr,half;
+  for(i=1,j=0;i<n;i++){
+    bit=n>>1;
+    for(;j&bit;bit>>=1) j^=bit;
+    j^=bit;
+    if(i<j){ ur=re[i]; re[i]=re[j]; re[j]=ur; ui=im[i]; im[i]=im[j]; im[j]=ui; }
+  }
+  for(len=2;len<=n;len<<=1){
+    ang=-2*Math.PI/len; wr=Math.cos(ang); wi=Math.sin(ang); half=len>>1;
+    for(i=0;i<n;i+=len){
+      cwr=1; cwi=0;
+      for(k=0;k<half;k++){
+        ur=re[i+k]; ui=im[i+k];
+        vr=re[i+k+half]*cwr-im[i+k+half]*cwi;
+        vi=re[i+k+half]*cwi+im[i+k+half]*cwr;
+        re[i+k]=ur+vr; im[i+k]=ui+vi;
+        re[i+k+half]=ur-vr; im[i+k+half]=ui-vi;
+        nwr=cwr*wr-cwi*wi; cwi=cwr*wi+cwi*wr; cwr=nwr;
+      }
+    }
+  }
+}
+function median(arr){
+  var a=arr.slice().sort(function(x,y){return x-y;});
+  var m=a.length>>1;
+  return a.length%2? a[m] : (a[m-1]+a[m])/2;
+}
+function medSpec(specs){
+  var L=specs[0].length, out=new Float32Array(L), col=[], i, h;
+  for(i=0;i<L;i++){
+    col.length=0;
+    for(h=0;h<specs.length;h++) col.push(specs[h][i]);
+    out[i]=median(col);
+  }
+  return out;
+}
+function meanAbsDiff(a,b){
+  var s=0,i; for(i=0;i<a.length;i++) s+=Math.abs(a[i]-b[i]);
+  return s/a.length;
+}
+function meanOf(a){ var s=0,i; for(i=0;i<a.length;i++) s+=a[i]; return s/a.length; }
+function bandize(M, lo, binHz){
+  var NB=96, out=[], b, f0, f1, i0, i1, s, c, i;
+  for(b=0;b<NB;b++){
+    f0=BAND_LO*Math.pow(BAND_HI/BAND_LO, b/NB);
+    f1=BAND_LO*Math.pow(BAND_HI/BAND_LO, (b+1)/NB);
+    i0=Math.max(0, Math.round(f0/binHz)-lo);
+    i1=Math.max(i0, Math.round(f1/binHz)-lo);
+    s=0; c=0;
+    for(i=i0;i<=Math.min(i1,M.length-1);i++){ s+=M[i]; c++; }
+    out.push(c? Math.round((s/c)*10)/10 : -99);
+  }
+  return out;
+}
+var pendingChirpCb=null;
+function playChirp(cb){
+  if(!actx) return;
+  if(actx.state==='suspended') actx.resume();
+  var t=actx.currentTime+0.05;
+  var o=actx.createOscillator(), g=actx.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(90,t);
+  o.frequency.exponentialRampToValueAtTime(11000,t+0.34);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.55,t+0.02);
+  g.gain.setValueAtTime(0.55,t+0.32);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.36);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t+0.38);
+  pendingChirpCb=cb;
+  buzzCap={blocks:[], total:0, needed:Math.round(0.42*srate)};
+}
+function analyzeChirp(buf){
+  var N=16384, i;
+  var re=new Float32Array(N), im=new Float32Array(N);
+  var L=Math.min(buf.length,N);
+  for(i=0;i<L;i++) re[i]=buf[i]*(0.5-0.5*Math.cos(2*Math.PI*i/(L-1)));
+  fft(re,im);
+  var binHz=srate/N;
+  var lo=Math.round(BAND_LO/binHz), hi=Math.min(Math.floor(N/2)-1, Math.round(BAND_HI/binHz));
+  var spec=new Float32Array(hi-lo+1);
+  for(i=lo;i<=hi;i++) spec[i-lo]=20*Math.log10(Math.hypot(re[i],im[i])+1e-9);
+  var o1=Math.round(14000/binHz), o2=Math.min(Math.floor(N/2)-1, Math.round(19000/binHz)), os=0;
+  for(i=o1;i<=o2;i++) os+=20*Math.log10(Math.hypot(re[i],im[i])+1e-9);
+  return {spec:spec, oob:os/(o2-o1+1), binHz:binHz, lo:lo};
+}
+function beep(f,dur,g){
+  if(!actx) return;
+  try{
+    var o=actx.createOscillator(), gn=actx.createGain();
+    o.frequency.value=f; gn.gain.value=g;
+    o.connect(gn); gn.connect(actx.destination);
+    o.start();
+    gn.gain.exponentialRampToValueAtTime(0.0008, actx.currentTime+dur);
+    o.stop(actx.currentTime+dur+0.02);
+  }catch(e){}
+}
+/* ---------- shared burst runner ---------- */
+function runBurst(sigma, title, onDone){
+  var items=[];
+  function step(){
+    if(!running) return;
+    setCard('gold', title, 'hold still \u2014 chirp '+(items.length+1)+'/'+BURST_N);
+    playChirp(function(buf){
+      if(!running) return;
+      var r=analyzeChirp(buf);
+      r.moved=!isStill();
+      items.push(r);
+      if(items.length<BURST_N){ later(step,140); return; }
+      /* evaluate */
+      var oobs=items.map(function(q){return q.oob;});
+      var oobMed=median(oobs);
+      var clean=items.filter(function(q){ return !q.moved && q.oob<oobMed+10; });
+      if(clean.length<3){ onDone({ok:false, reason:'movement noise \u2014 hold still'}); return; }
+      var specs=clean.map(function(q){return q.spec;});
+      var M=medSpec(specs);
+      var devs=specs.map(function(sp){ return meanAbsDiff(sp,M); });
+      var intra=median(devs);
+      if(sigma!==null && intra>3*sigma+1){ onDone({ok:false, reason:'chirps didn\u2019t match \u2014 redo'}); return; }
+      var pk=0, pv=-1e9, k;
+      for(k=0;k<M.length;k++) if(M[k]>pv){ pv=M[k]; pk=k; }
+      onDone({ok:true, M:M, intra:intra,
+        peakHz:Math.round((clean[0].lo+pk)*clean[0].binHz),
+        bands:bandize(M, clean[0].lo, clean[0].binHz)});
+    });
+  }
+  step();
+}
+function waitGate(minMs, needMove, sinceT, title, instr, onGo){
+  var t0=performance.now();
+  setCard('', title, instr);
+  var iv=setInterval(function(){
+    if(!running){ clearInterval(iv); return; }
+    var el=performance.now()-t0;
+    var moved=(!needMove)||(!motion.granted)||(motion.lastUnstill>sinceT);
+    var still=isStill();
+    if((el>=minMs && moved && still)||el>9000){ clearInterval(iv); onGo(); return; }
+    if(el>=minMs && !moved) setCard('', title, 'lift and move the phone first\u2026');
+    else if(el>=minMs && !still) setCard('', title, 'waiting for stillness\u2026');
+    else setCard('', title, instr+' \u00b7 '+Math.max(0,(minMs-el)/1000).toFixed(1)+'s');
+  },120);
+  timers.push(iv);
+}
+function setCard(cls,word,sub){
+  $('verdict').className=cls;
+  $('vWord').textContent=word;
+  $('vSub').textContent=sub;
+}
+function setChips(a,b,c,d){
+  $('c1').textContent=a; $('c2').textContent=b; $('c3').textContent=c; $('c4').textContent=d;
+}
+/* ---------- TEST controller ---------- */
+var T=null;
+var TSTEPS=[
+  {key:'baseline', title:'1 / 3 \u00b7 BASELINE', instr:'press flat on HOLLOW wall \u00b7 hold still'},
+  {key:'control',  title:'2 / 3 \u00b7 CONTROL',  instr:'LIFT \u2014 press a different HOLLOW spot'},
+  {key:'stud',     title:'3 / 3 \u00b7 STUD',     instr:'LIFT \u2014 press ON THE TAPE'}
+];
+function testReset(){
+  T={step:0, stepStart:0, ref:null, sigma:null, results:{}, redos:0, done:false, verdict:null, startedOnce:false, final:null};
+  $('copyTestBtn').disabled=true;
+}
+function testBegin(i){
+  T.step=i; T.stepStart=performance.now(); T.startedOnce=true;
+  var st=TSTEPS[i];
+  waitGate(i===0?800:2500, i!==0, T.stepStart, st.title, st.instr, function(){ testBurst(); });
+}
+function testBurst(){
+  runBurst(T.sigma, TSTEPS[T.step].title, function(r){
+    if(!r.ok){
+      T.redos++;
+      setCard('','REDO',r.reason); beep(180,0.15,0.12);
+      later(function(){
+        waitGate(900,false,0,TSTEPS[T.step].title,'same spot \u2014 retrying',function(){ testBurst(); });
+      },600);
+      return;
+    }
+    if(T.step===0){
+      T.ref=r.M; T.sigma=Math.max(r.intra,0.4);
+      T.results.baseline={intra:+r.intra.toFixed(2), peakHz:r.peakHz, bands:r.bands};
+      setCard('ok','BASE SET','baseline locked \u00b7 sigma '+T.sigma.toFixed(1)+' dB');
+      setChips('0.0','\u2013',r.peakHz,'+0');
+      beep(600,0.07,0.12); drawPlot();
+      later(function(){ testBegin(1); },900);
+      return;
+    }
+    var dev=meanAbsDiff(r.M,T.ref);
+    var thr=Math.max(2.2*T.sigma, 2.0);
+    var dCpl=meanOf(r.M)-meanOf(T.ref);
+    T.results[TSTEPS[T.step].key]={dev:+dev.toFixed(2), thr:+thr.toFixed(2), dCpl:+dCpl.toFixed(2),
+      intra:+r.intra.toFixed(2), peakHz:r.peakHz, bands:r.bands};
+    setChips(dev.toFixed(1), thr.toFixed(1), r.peakHz, (dCpl>=0?'+':'')+dCpl.toFixed(1));
+    drawPlot();
+    if(T.step===1){
+      var over=dev>=thr;
+      setCard(over?'stud':'hollow', over?'CONTROL HIGH':'CONTROL OK',
+        'hollow control dev '+dev.toFixed(1)+' / thr '+thr.toFixed(1)+' dB');
+      beep(over?500:300,0.07,0.1);
+      later(function(){ testBegin(2); },1100);
+      return;
+    }
+    testFinish();
+  });
+}
+function testFinish(){
+  T.done=true;
+  var c=T.results.control, s=T.results.stud, thr=s.thr;
+  var verdict, cls, sub;
+  var ratio=c.dev>0.05 ? (s.dev/c.dev) : 99;
+  if(s.dev>=thr && ratio>=2){ verdict='SEPARATION'; cls='ok';
+    sub='stud '+s.dev.toFixed(1)+' dB vs control '+c.dev.toFixed(1)+' ('+ratio.toFixed(1)+'\u00d7). Signal present \u2014 saved to log.'; }
+  else if(c.dev>=thr && s.dev>=thr){ verdict='NOISY'; cls='stud';
+    sub='both deviated (control '+c.dev.toFixed(1)+', stud '+s.dev.toFixed(1)+'). Re-press variance high \u2014 saved to log.'; }
+  else if(s.dev<thr && c.dev<thr){ verdict='NO CONTRAST'; cls='hollow';
+    sub='stud '+s.dev.toFixed(1)+' \u2248 control '+c.dev.toFixed(1)+' dB. Weak coupling \u2014 saved; retry firmer or case off.'; }
+  else { verdict='INVERTED'; cls='gold';
+    sub='control read higher than stud \u2014 unexpected. Saved to log; the fingerprints will explain it.'; }
+  T.verdict=verdict;
+  T.final={cls:cls, word:verdict, sub:sub};
+  setCard(cls, verdict, sub);
+  beep(cls==='ok'?900:400,0.12,0.15);
+  $('copyTestBtn').disabled=false;
+  logAppend({t:new Date().toISOString(), mode:'test',
+    vars:{caseOn:VARS.caseOn, caseType:VARS.caseOn?VARS.caseType:'none', objectsNear:VARS.objectsNear, device:VARS.device},
+    sampleRate:srate, motionGranted:motion.granted,
+    data:{verdict:verdict, sigma:+T.sigma.toFixed(2), redos:T.redos, results:T.results}});
+}
+$('testAgainBtn').addEventListener('click',function(){
+  if(!running||tab!=='test') return;
+  clearTimers(); buzzCap=null; pendingChirpCb=null;
+  testReset(); drawPlot(); testBegin(0);
+});
+$('copyTestBtn').addEventListener('click',function(){
+  copyText(JSON.stringify({app:'PULSE test', sampleRate:srate, vars:VARS, verdict:T.verdict,
+    sigma:T.sigma, redos:T.redos, results:T.results}), 'copyTestBtn', 'Copy results');
+});
+/* ---------- SCAN controller ---------- */
+var S=null;
+function scanReset(){
+  S={refHist:[], sigma:null, hDevs:[], stations:[], stationNum:0};
+}
+function scanBegin(){
+  waitGate(S.refHist.length?2000:800, S.refHist.length>0, performance.now(),
+    S.refHist.length?'MOVE':'PRESS',
+    S.refHist.length?'slide RIGHT ~1\u2033 \u2192 then hold':'flat on hollow wall \u00b7 hold for baseline',
+    function(){ scanBurst(); });
+}
+function scanBurst(){
+  runBurst(S.sigma, S.refHist.length?'READ':'BASELINE', function(r){
+    if(!r.ok){
+      S.stations.push({n:null, dev:0, thr:null, verdict:'redo', peakHz:0, dCpl:0});
+      if(S.stations.length>60) S.stations.shift();
+      setCard('','REDO',r.reason); beep(180,0.15,0.12); drawPlot();
+      later(function(){
+        waitGate(900,false,0,'HOLD','same spot \u2014 retrying',function(){ scanBurst(); });
+      },600);
+      return;
+    }
+    if(!S.refHist.length){
+      S.refHist=[r.M]; S.sigma=Math.max(r.intra,0.4);
+      S.stations.push({n:0, dev:0, thr:null, verdict:'base', peakHz:r.peakHz, dCpl:0, bands:r.bands});
+      setCard('ok','BASE SET','baseline locked \u00b7 sigma '+S.sigma.toFixed(1)+' dB');
+      setChips('0.0','\u2013',r.peakHz,'+0');
+      beep(600,0.07,0.12); drawPlot();
+      later(function(){ scanBegin(); },700);
+      return;
+    }
+    var ref=medSpec(S.refHist);
+    var dev=meanAbsDiff(r.M,ref);
+    var thr=Math.max(2.2*S.sigma, 2.0);
+    if(S.hDevs.length>=3) thr=Math.max(thr, 2.5*median(S.hDevs));
+    var dCpl=meanOf(r.M)-meanOf(ref);
+    var verdict=(dev>=thr)?'stud':'hollow';
+    if(verdict==='hollow'){
+      S.refHist.push(r.M); if(S.refHist.length>6) S.refHist.shift();
+      S.hDevs.push(dev); if(S.hDevs.length>12) S.hDevs.shift();
+    }
+    S.stationNum++;
+    S.stations.push({n:S.stationNum, dev:+dev.toFixed(2), thr:+thr.toFixed(2), verdict:verdict,
+      peakHz:r.peakHz, dCpl:+dCpl.toFixed(2), bands:r.bands});
+    if(S.stations.length>60) S.stations.shift();
+    setCard(verdict, verdict.toUpperCase(), 'station '+S.stationNum+' \u00b7 dev '+dev.toFixed(1)+' / thr '+thr.toFixed(1)+' dB');
+    setChips(dev.toFixed(1), thr.toFixed(1), r.peakHz, (dCpl>=0?'+':'')+dCpl.toFixed(1));
+    drawPlot();
+    if(verdict==='stud'){ beep(1250,0.09,0.18); later(function(){beep(1250,0.09,0.18);},140); }
+    else beep(300,0.06,0.07);
+    later(function(){ scanBegin(); },800);
+  });
+}
+$('rebaseBtn').addEventListener('click',function(){
+  if(!running||tab!=='scan') return;
+  clearTimers(); buzzCap=null; pendingChirpCb=null;
+  scanReset(); drawPlot();
+  setCard('','PRESS','re-baselining \u2014 hold still on hollow wall');
+  scanBegin();
+});
+$('endSaveBtn').addEventListener('click',function(){
+  if(!running||tab!=='scan'||!S) return;
+  clearTimers(); buzzCap=null; pendingChirpCb=null;
+  logAppend({t:new Date().toISOString(), mode:'scan',
+    vars:{caseOn:VARS.caseOn, caseType:VARS.caseOn?VARS.caseType:'none', objectsNear:VARS.objectsNear, device:VARS.device},
+    sampleRate:srate, motionGranted:motion.granted,
+    data:{sigma:S.sigma?+S.sigma.toFixed(2):null, stations:S.stations}});
+  setCard('ok','SAVED','session stored \u00b7 '+LOG.length+' in log \u00b7 Re-baseline to scan again');
+  beep(700,0.1,0.12);
+});
+/* ---------- LOG controller ---------- */
+$('copyLogBtn').addEventListener('click',function(){
+  copyText(JSON.stringify({app:'PULSE full log', exported:new Date().toISOString(), sessions:LOG}), 'copyLogBtn', 'Copy full log');
+});
+$('clearLogBtn').addEventListener('click',function(){
+  if(!window.confirm('Delete all '+LOG.length+' saved sessions?')) return;
+  LOG=[]; logPersist(); refreshLogUI();
+});
+function copyText(payload, btnId, label){
+  function done(){ $(btnId).textContent='Copied \u2713'; setTimeout(function(){$(btnId).textContent=label;},1400); }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(payload).then(done).catch(function(){ window.prompt('Copy this:',payload); });
+  } else { window.prompt('Copy this:',payload); }
+}
+/* ---------- tabs ---------- */
+function setTab(t){
+  tab=t;
+  clearTimers(); buzzCap=null; pendingChirpCb=null;
+  $('tabTest').className=(t==='test')?'on':'';
+  $('tabScan').className=(t==='scan')?'on':'';
+  $('tabLog').className=(t==='log')?'on':'';
+  $('rowTest').hidden=(t!=='test');
+  $('rowScan').hidden=(t!=='scan');
+  $('rowLog').hidden=(t!=='log');
+  var isLog=(t==='log');
+  $('plotBox').hidden=isLog; $('chipsBox').hidden=isLog;
+  $('verdict').style.display=isLog?'none':'flex';
+  $('logView').hidden=!isLog;
+  if(t==='test'){
+    $('phL').textContent='deviation from baseline';
+    $('phR').innerHTML='B = baseline \u00b7 H = hollow \u00b7 S = stud';
+    if(T && T.done && T.final){
+      drawPlot(); setCard(T.final.cls, T.final.word, T.final.sub);
+      $('copyTestBtn').disabled=false;
+    } else if(T && T.startedOnce && !T.done){
+      T.burst=null; drawPlot();
+      waitGate(900, false, 0, TSTEPS[T.step].title, 'resumed \u2014 re-press this spot', function(){ testBurst(); });
+    } else {
+      testReset(); drawPlot(); testBegin(0);
+    }
+  } else if(t==='scan'){
+    $('phL').textContent='deviation per station';
+    $('phR').innerHTML='<span style="color:#5aa7e8">\u25cf hollow</span>&nbsp; <span style="color:#ff7a1a">\u25cf stud</span>&nbsp; gray = redo';
+    if(S && S.refHist.length){
+      drawPlot();
+      waitGate(1200, false, 0, 'RESUME', 'press the next spot, then hold', function(){ scanBurst(); });
+    } else {
+      scanReset(); drawPlot();
+      setCard('','PRESS','flat on hollow wall \u00b7 hold for baseline');
+      scanBegin();
+    }
+  } else {
+    refreshLogUI();
+  }
+}
+$('tabTest').addEventListener('click',function(){ if(running) setTab('test'); });
+$('tabScan').addEventListener('click',function(){ if(running) setTab('scan'); });
+$('tabLog').addEventListener('click',function(){ if(running) setTab('log'); });
+/* ---------- charts ---------- */
+function drawPlot(){
+  var cv=$('plot'), dpr=window.devicePixelRatio||1;
+  var W=cv.clientWidth, H=cv.clientHeight;
+  if(W===0) return;
+  if(cv.width!==W*dpr){ cv.width=W*dpr; cv.height=H*dpr; }
+  var g=cv.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);
+  g.fillStyle='#14171b'; g.fillRect(0,0,W,H);
+  if(tab==='test') drawTest(g,W,H); else if(tab==='scan') drawScan(g,W,H);
+}
+function drawTest(g,W,H){
+  if(!T) return;
+  var slots=[
+    {label:'B', dev:0, col:'#3a4652', have:!!T.results.baseline},
+    {label:'H', dev:(T.results.control? T.results.control.dev:null), col:'#5aa7e8', have:!!T.results.control},
+    {label:'S', dev:(T.results.stud? T.results.stud.dev:null), col:'#ff7a1a', have:!!T.results.stud}
+  ];
+  var thr=(T.results.control&&T.results.control.thr)||(T.sigma? Math.max(2.2*T.sigma,2.0):null);
+  var maxDev=(thr||2)*2, i;
+  for(i=0;i<slots.length;i++) if(slots[i].dev&&slots[i].dev>maxDev) maxDev=slots[i].dev;
+  maxDev*=1.2;
+  var Tm=12,B=26,L=30,R=10;
+  function Y(v){ return Tm+(1-v/maxDev)*(H-Tm-B); }
+  if(thr){
+    g.strokeStyle='#c9a15a'; g.setLineDash([4,4]); g.beginPath();
+    g.moveTo(L,Y(thr)); g.lineTo(W-R,Y(thr)); g.stroke(); g.setLineDash([]);
+    g.fillStyle='#c9a15a'; g.font='9px ui-monospace,monospace'; g.textAlign='left';
+    g.fillText('thr '+thr.toFixed(1), L+2, Y(thr)-3);
+  }
+  var bw=(W-L-R)/3;
+  for(i=0;i<3;i++){
+    var x=L+i*bw+bw*0.2, w=bw*0.6, sl=slots[i];
+    if(sl.have){
+      var v=(sl.label==='B')?maxDev*0.02:sl.dev;
+      g.fillStyle=sl.col;
+      g.fillRect(x, Y(v), w, (H-B)-Y(v));
+      if(sl.dev!==null&&sl.label!=='B'){
+        g.fillStyle='#e9e6df'; g.font='11px ui-monospace,monospace'; g.textAlign='center';
+        g.fillText(sl.dev.toFixed(1), x+w/2, Y(v)-5);
+      }
+    } else {
+      g.strokeStyle='#2a2f37'; g.strokeRect(x, Tm, w, H-Tm-B);
+    }
+    g.fillStyle='#8b929c'; g.font='11px ui-monospace,monospace'; g.textAlign='center';
+    g.fillText(sl.label, x+w/2, H-9);
+  }
+}
+function drawScan(g,W,H){
+  var d=S?S.stations:[], i;
+  if(!d.length){
+    g.fillStyle='#5b626c'; g.font='12px ui-monospace,monospace'; g.textAlign='center';
+    g.fillText('one bar per station \u2014 blue hollow, orange stud', W/2, H/2);
+    return;
+  }
+  var thr=null;
+  for(i=d.length-1;i>=0;i--) if(d[i].thr){ thr=d[i].thr; break; }
+  var maxDev=(thr||2)*2;
+  for(i=0;i<d.length;i++) if(d[i].dev>maxDev) maxDev=d[i].dev;
+  maxDev*=1.15;
+  var Tm=10,B=18,L=30,R=8;
+  var n=Math.max(d.length,16);
+  var bw=(W-L-R)/n;
+  function Y(v){ return Tm+(1-v/maxDev)*(H-Tm-B); }
+  if(thr){
+    g.strokeStyle='#c9a15a'; g.setLineDash([4,4]); g.beginPath();
+    g.moveTo(L,Y(thr)); g.lineTo(W-R,Y(thr)); g.stroke(); g.setLineDash([]);
+    g.fillStyle='#c9a15a'; g.font='9px ui-monospace,monospace'; g.textAlign='left';
+    g.fillText('thr '+thr.toFixed(1), L+2, Y(thr)-3);
+  }
+  for(i=0;i<d.length;i++){
+    var e=d[i], x=L+i*bw;
+    if(e.verdict==='base') g.fillStyle='#3a4652';
+    else if(e.verdict==='redo') g.fillStyle='#454a52';
+    else if(e.verdict==='stud') g.fillStyle='#ff7a1a';
+    else g.fillStyle='#5aa7e8';
+    var top=(e.verdict==='base'||e.verdict==='redo')? H-B-3 : Y(e.dev);
+    g.fillRect(x+1, top, Math.max(2,bw-2), (H-B)-top);
+  }
+  g.fillStyle='#5b626c'; g.font='10px ui-monospace,monospace';
+  g.textAlign='left'; g.fillText('0', L-14, H-B+2);
+  g.fillText(maxDev.toFixed(0), L-24, Tm+8);
+  g.textAlign='right'; g.fillText('dB deviation \u2192 newest', W-R, H-5);
+}
+window.addEventListener('resize', drawPlot);
+})();
+</script>
+</body>
+</html>
